@@ -81,7 +81,7 @@ class StripeTests {
         assertThat(path.get()).isEqualTo("/v1/checkout/sessions");
         assertThat(auth.get()).isEqualTo("Bearer sk_test_abc");
         assertThat(idempotency.get()).isEqualTo("payment-start-" + id);
-        assertThat(body.get()).contains("mode=payment").contains("payment_method_types[0]=blik")
+        assertThat(body.get()).contains("mode=payment").contains("allowed_payment_method_types[0]=blik").doesNotContain("&payment_method_types")
                 .contains("line_items[0][price_data][currency]=pln").contains("line_items[0][price_data][unit_amount]=38900")
                 .contains("client_reference_id=" + id).contains("success_url=https://app.example.pl/zamowienie/potwierdzenie?payment=" + id)
                 .contains("expires_at=" + NOW.plus(Duration.ofMinutes(31)).getEpochSecond());

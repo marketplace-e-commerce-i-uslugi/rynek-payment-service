@@ -78,7 +78,8 @@ public class StripeProvider implements PaymentProvider {
     public String start(StartRequest request) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("mode", "payment");
-        form.add("payment_method_types[0]", stripeMethod(request.method()));
+        // Od API 2026-09-30 Stripe nie przyjmuje payment_method_types w Checkout Sessions.
+        form.add("allowed_payment_method_types[0]", stripeMethod(request.method()));
         form.add("line_items[0][quantity]", "1");
         form.add("line_items[0][price_data][currency]", "pln");
         form.add("line_items[0][price_data][unit_amount]", Long.toString(request.amount()));
