@@ -5,7 +5,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -21,7 +21,7 @@ import pl.rynek.payment.payments.Payment;
 import pl.rynek.payment.payments.PaymentRepository;
 import pl.rynek.payment.payments.PaymentService;
 import pl.rynek.payment.payments.PaymentStatus;
-import pl.rynek.payment.provider.SandboxProvider;
+import pl.rynek.payment.provider.ProviderSelection;
 
 /**
  * Strona symulatora dostawcy (tylko {@code rynek.payments.provider=sandbox}): zastępuje stronę banku przy karcie
@@ -32,7 +32,7 @@ import pl.rynek.payment.provider.SandboxProvider;
  * {@code same-origin} sprawia, że formularz ma prawdziwy Origin gatewaya, czyli żądanie z tego samego źródła.
  */
 @RestController
-@ConditionalOnProperty(name = "rynek.payments.provider", havingValue = SandboxProvider.NAME)
+@ConditionalOnExpression(ProviderSelection.SANDBOX_ON)
 public class SandboxController {
 
     private final PaymentRepository repository;

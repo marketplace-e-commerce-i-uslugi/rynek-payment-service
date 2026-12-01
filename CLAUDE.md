@@ -2,7 +2,7 @@
 
 Mikroserwis platformy **Rynek**: `payment-service` — płatności i wypłaty
 
-Zakres, endpointy i zdarzenia są opisane w `README.md`. Płatności za zamówienia, zaliczki za rezerwacje, zwroty, saldo sprzedawcy i automatyczne wypłaty działają z dostawcą `sandbox` (PostgreSQL + Flyway, JWT z JWKS identity). Nie dodawaj logiki bez wyraźnej prośby.
+Zakres, endpointy i zdarzenia są opisane w `README.md`. Płatności za zamówienia, zaliczki za rezerwacje, zwroty, saldo sprzedawcy i automatyczne wypłaty działają z dostawcą `sandbox` albo ze Stripe (`provider.StripeProvider`, `StripeWebhook`; wybór w `provider.ProviderSelection`: Stripe włącza się z `STRIPE_SECRET_KEY`, a wtedy symulator i jego strona są wyłączone). PostgreSQL + Flyway, JWT z JWKS identity. Nie dodawaj logiki bez wyraźnej prośby.
 
 ## Wspólne konwencje API (§1 dokumentu architektury)
 

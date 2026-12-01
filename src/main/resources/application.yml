@@ -21,9 +21,13 @@ rynek:
   booking:
     url: ${BOOKING_SERVICE_URL:http://localhost:8093}
   payments:
-    # Dostawca płatności za interfejsem PaymentProvider. Na razie jest tylko „sandbox” (symulator bez prawdziwych
-    # pieniędzy); prawdziwy dostawca (Przelewy24 / PayU / Stripe) to decyzja biznesowa.
-    provider: ${PAYMENT_PROVIDER:sandbox}
+    # Dostawca płatności za interfejsem PaymentProvider: „sandbox” (symulator bez prawdziwych pieniędzy) albo „stripe”.
+    # Pusty: Stripe włącza się sam, gdy jest STRIPE_SECRET_KEY (sk_test_... to tryb testowy), a bez klucza działa symulator.
+    provider: ${PAYMENT_PROVIDER:}
+    stripe:
+      secret-key: ${STRIPE_SECRET_KEY:}
+      # Klucz podpisu webhooka (whsec_...) z panelu Stripe, endpoint: <PUBLIC_API_URL>/payments/webhooks/stripe.
+      webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
     # Adres, pod którym przeglądarka widzi API (gateway): strona symulatora karty i przelewu.
     public-api-url: ${PUBLIC_API_URL:http://localhost:8080/api/v1}
     # Powrót z płatności przekierowaniem (karta, przelew) na ekran potwierdzenia.

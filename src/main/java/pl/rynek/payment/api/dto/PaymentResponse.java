@@ -17,7 +17,8 @@ public record PaymentResponse(UUID id, PaymentStatus status, MoneyDto amount, St
                               List<UUID> orderIds, String reason, MoneyDto refunded) {
 
     public static PaymentResponse of(Payment p, PaymentProvider provider) {
-        String redirect = p.getStatus() == PaymentStatus.PENDING ? provider.redirectUrl(p.getId()) : null;
+        String redirect = p.getStatus() != PaymentStatus.PENDING ? null
+                : p.getRedirectUrl() != null ? p.getRedirectUrl() : provider.redirectUrl(p.getId());
         return new PaymentResponse(p.getId(), p.getStatus(), MoneyDto.pln(p.getAmount()), redirect, p.getMethod(), p.getReferences(),
                 p.getStatusReason(), MoneyDto.pln(p.getRefundedAmount()));
     }

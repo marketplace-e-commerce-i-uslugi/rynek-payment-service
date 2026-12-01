@@ -2,7 +2,7 @@
 
 `payment-service` — płatności i wypłaty
 
-> Status: **płatności, zaliczki, zwroty, saldo i wypłaty działają** z dostawcą `sandbox` (symulator bez prawdziwych pieniędzy): metody, rozpoczęcie płatności za zamówienia i zaliczki za rezerwacje, BLIK, status, webhook z podpisem, oznaczanie zamówień i rezerwacji jako opłaconych, zwroty (ręczne i po anulowaniu), saldo sprzedawcy, rachunek do wypłat i automatyczne wypłaty. Prawdziwy dostawca (Przelewy24 / PayU / Stripe) to decyzja biznesowa.
+> Status: **płatności, zaliczki, zwroty, saldo i wypłaty działają** z dostawcą `sandbox` (symulator bez prawdziwych pieniędzy): metody, rozpoczęcie płatności za zamówienia i zaliczki za rezerwacje, BLIK, status, webhook z podpisem, oznaczanie zamówień i rezerwacji jako opłaconych, zwroty (ręczne i po anulowaniu), saldo sprzedawcy, rachunek do wypłat i automatyczne wypłaty. **Stripe** włącza się sam, gdy jest `STRIPE_SECRET_KEY` (`sk_test_...` to tryb testowy) i `STRIPE_WEBHOOK_SECRET`; wtedy symulator i jego strona „Zapłać” są wyłączone. Karta, BLIK i przelew (Przelewy24) idą przez stronę Stripe Checkout (`PENDING` z `redirectUrl`, BLIK nie czeka na kod w Rynku), wynik przychodzi na `POST /payments/webhooks/stripe` (nagłówek `Stripe-Signature`, zdarzenia `checkout.session.completed`, `async_payment_succeeded`, `async_payment_failed`, `expired`), a zwroty to `POST /v1/refunds` na zapisany `provider_ref`. Wypłaty dla sprzedawców zostają symulowane (prawdziwe wymagają Stripe Connect). Płatność opłacona u Stripe, a w Rynku już nieudana (zastąpiona nową albo wygasła), trafia do logu jako błąd i wymaga ręcznego zwrotu w panelu Stripe.
 
 ## Uruchomienie
 
@@ -26,7 +26,8 @@ Ekrany: 8 Płatność, 9 Panel (przychód). Zalecenie: jeden dostawca płatnośc
 | POST | `/api/v1/payments` | Rozpoczęcie płatności za zamówienie lub zaliczkę rezerwacji (`referenceType`: ORDER / BOOKING, `Idempotency-Key`) | user |
 | POST | `/api/v1/payments/{paymentId}/blik` | Potwierdzenie kodem BLIK | user |
 | GET | `/api/v1/payments/{paymentId}` | Status płatności | user |
-| POST | `/api/v1/payments/webhooks/{provider}` | Webhook dostawcy płatności (weryfikacja podpisu) | pub (podpis) |
+| POST | `/api/v1/payments/webhooks/{provider}` | Webhook dostawcy płatności (weryfikacja podpisu); tylko symulator `sandbox` | pub (podpis) |
+| POST | `/api/v1/payments/webhooks/stripe` | Webhook Stripe (`Stripe-Signature`, tylko z włączonym Stripe) | pub (podpis) |
 | POST | `/api/v1/payments/{paymentId}/refund` | Zwrot środków | seller / admin |
 | GET | `/api/v1/seller/payouts` | Historia wypłat | seller |
 | GET | `/api/v1/seller/balance` | Saldo i środki oczekujące | seller |

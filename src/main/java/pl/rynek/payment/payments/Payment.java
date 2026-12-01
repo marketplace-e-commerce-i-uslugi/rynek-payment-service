@@ -58,6 +58,14 @@ public class Payment {
 
     private String provider;
 
+    /** Identyfikator płatności u dostawcy (Stripe PaymentIntent), ustawiany przy webhooku; potrzebny do zwrotów. */
+    @Column(name = "provider_ref")
+    private String providerRef;
+
+    /** Strona płatności u dostawcy, na którą idzie kupujący (karta, przelew, BLIK przez dostawcę). */
+    @Column(name = "redirect_url")
+    private String redirectUrl;
+
     @Column(name = "blik_attempts")
     private int blikAttempts;
 
@@ -86,8 +94,9 @@ public class Payment {
     protected Payment() {
     }
 
+    /** {@code blikInApp}: kod BLIK wpisuje się w Rynku (symulator); inaczej BLIK idzie przez stronę dostawcy jak karta. */
     Payment(UUID buyerId, ReferenceType referenceType, List<UUID> references, long amount, PaymentMethod method, String provider,
-            String idempotencyKey, Instant now) {
+            boolean blikInApp, String idempotencyKey, Instant now) {
         this.id = UUID.randomUUID();
         this.buyerId = buyerId;
         this.referenceType = referenceType;
@@ -97,9 +106,18 @@ public class Payment {
         this.method = method;
         this.provider = provider;
         this.idempotencyKey = idempotencyKey;
-        this.status = method == PaymentMethod.BLIK ? PaymentStatus.WAITING_FOR_BLIK : PaymentStatus.PENDING;
+        this.status = method == PaymentMethod.BLIK && blikInApp ? PaymentStatus.WAITING_FOR_BLIK : PaymentStatus.PENDING;
         this.createdAt = now;
         this.updatedAt = now;
+    }
+
+    void startedAt(String redirectUrl, Instant now) {
+        this.redirectUrl = redirectUrl;
+        this.updatedAt = now;
+    }
+
+    void providerRef(String providerRef) {
+        this.providerRef = providerRef;
     }
 
     void succeed(Instant now) {
@@ -174,6 +192,14 @@ public class Payment {
 
     public String getProvider() {
         return provider;
+    }
+
+    public String getProviderRef() {
+        return providerRef;
+    }
+
+    public String getRedirectUrl() {
+        return redirectUrl;
     }
 
     public boolean isOrdersConfirmed() {

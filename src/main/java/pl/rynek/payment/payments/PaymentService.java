@@ -44,11 +44,14 @@ public class PaymentService {
     private final TransactionTemplate transaction;
     private final Clock clock;
     private final double commissionPercent;
+    private final String frontendUrl;
 
     public PaymentService(PaymentRepository payments, SellerEarningRepository earnings, RefundService refunds, OrderClient orders,
                           BookingClient bookings, PaymentProvider provider, PlatformTransactionManager transactions, Clock clock,
-                          @org.springframework.beans.factory.annotation.Value("${rynek.payments.commission-percent:10}") double commissionPercent) {
+                          @org.springframework.beans.factory.annotation.Value("${rynek.payments.commission-percent:10}") double commissionPercent,
+                          @org.springframework.beans.factory.annotation.Value("${rynek.payments.frontend-url:http://localhost:4200}") String frontendUrl) {
         this.commissionPercent = commissionPercent;
+        this.frontendUrl = frontendUrl.endsWith("/") ? frontendUrl.substring(0, frontendUrl.length() - 1) : frontendUrl;
         this.payments = payments;
         this.earnings = earnings;
         this.refunds = refunds;
@@ -94,14 +97,44 @@ public class PaymentService {
             }
             amount += payee.amount();
         }
-        Payment payment = new Payment(buyerId, type, ids, amount, method, provider.name(), idempotencyKey, clock.instant());
+        Payment payment = new Payment(buyerId, type, ids, amount, method, provider.name(), provider.blikInApp(), idempotencyKey, clock.instant());
+        Payment saved;
         try {
-            return transaction.execute(status -> {
+            saved = transaction.execute(status -> {
                 payments.findOpenFor(ids).forEach(p -> p.fail("Zastąpiona nową płatnością.", clock.instant()));
                 return payments.saveAndFlush(payment);
             });
         } catch (DataIntegrityViolationException e) {
             return payments.findByBuyerIdAndIdempotencyKey(buyerId, idempotencyKey).orElseThrow(() -> e);
+        }
+        return begin(saved, type, ids, amount, method);
+    }
+
+    /**
+     * Rozpoczyna płatność u dostawcy (adres jego strony płatności zapisuje przy płatności). BLIK wpisywany w Rynku czeka
+     * na kod i niczego u dostawcy nie zaczyna. Błąd dostawcy kończy płatność jako nieudaną (nic nie pobrano) i daje 503.
+     */
+    private Payment begin(Payment payment, ReferenceType type, List<UUID> ids, long amount, PaymentMethod method) {
+        if (payment.getStatus() != PaymentStatus.PENDING) {
+            return payment;
+        }
+        String idList = ids.stream().map(UUID::toString).collect(java.util.stream.Collectors.joining(","));
+        String returnUrl = frontendUrl + "/zamowienie/potwierdzenie?payment=" + payment.getId()
+                + (type == ReferenceType.BOOKING ? "&booking=" + ids.getFirst() : "&orders=" + idList);
+        String description = type == ReferenceType.BOOKING ? "Zaliczka za rezerwację w Rynku" : "Zamówienie w Rynku";
+        try {
+            String url = provider.start(new PaymentProvider.StartRequest(payment.getId(), amount, method.name(), description, returnUrl));
+            return change(payment.getId(), p -> {
+                p.startedAt(url, clock.instant());
+                return p;
+            });
+        } catch (RuntimeException e) {
+            log.error("Dostawca płatności nie rozpoczął płatności {}", payment.getId(), e);
+            change(payment.getId(), p -> {
+                p.fail("Dostawca płatności jest niedostępny. Nic nie pobraliśmy.", clock.instant());
+                return p;
+            });
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Nie możemy teraz rozpocząć płatności. Spróbuj ponownie za chwilę.");
         }
     }
 
@@ -137,9 +170,27 @@ public class PaymentService {
 
     /** Wynik od dostawcy (webhook, strona symulatora). Płatność już rozliczona nie zmienia się (webhook bywa ponawiany). */
     public Payment providerResult(UUID paymentId, boolean succeeded) {
+        return providerResult(paymentId, succeeded, null);
+    }
+
+    /**
+     * Jak wyżej; {@code providerRef} (id płatności u dostawcy) zapisuje się zawsze, także przy płatności już zamkniętej, bo
+     * jest potrzebny do zwrotu. Opłacona u dostawcy, a w Rynku nieudana (np. zastąpiona nową albo wygasła) płatność trafia do
+     * logu jako błąd: pieniądze trzeba zwrócić ręcznie w panelu dostawcy.
+     */
+    public Payment providerResult(UUID paymentId, boolean succeeded, String providerRef) {
         Payment payment = payments.findById(paymentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Nie znaleźliśmy tej płatności."));
+        if (providerRef != null && payment.getProviderRef() == null) {
+            payment = change(paymentId, p -> {
+                p.providerRef(providerRef);
+                return p;
+            });
+        }
         if (!payment.getStatus().open()) {
+            if (succeeded && payment.getStatus() == PaymentStatus.FAILED) {
+                log.error("Płatność {} opłacona u dostawcy ({}), ale w Rynku jest nieudana: zwróć pieniądze ręcznie", paymentId, providerRef);
+            }
             return payment;
         }
         return settle(paymentId, succeeded, succeeded ? null : "Dostawca płatności odrzucił płatność.");

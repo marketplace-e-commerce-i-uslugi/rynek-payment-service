@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * {@code rynek.payouts.sandbox-transfer-time} (domyślnie dzień, jak przelew Elixir).
  */
 @Component
-@ConditionalOnProperty(name = "rynek.payments.provider", havingValue = SandboxProvider.NAME)
+@ConditionalOnExpression(ProviderSelection.SANDBOX_ON)
 public class SandboxProvider implements PaymentProvider {
 
     public static final String NAME = "sandbox";
